@@ -2,7 +2,7 @@ package net.jahus.nomaxenchant;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -23,7 +23,7 @@ public class NoMaxEnchantConfig {
     public Map<String, Integer> perEnchantment = new LinkedHashMap<>();
 
     public static NoMaxEnchantConfig load() {
-        Path configPath = FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
+        Path configPath = FMLPaths.CONFIGDIR.get().resolve(FILE_NAME);
 
         if (!Files.exists(configPath)) {
             NoMaxEnchantConfig defaults = createDefault();

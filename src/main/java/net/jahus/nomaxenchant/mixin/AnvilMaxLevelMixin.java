@@ -8,6 +8,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.item.enchantment.Enchantment;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -19,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class AnvilMaxLevelMixin {
 
     @Redirect(
-        method = "createResult",
+        method = "createResultInternal",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/item/enchantment/Enchantment;getMaxLevel()I"
@@ -31,6 +32,7 @@ public abstract class AnvilMaxLevelMixin {
         return EffectiveMaxLevel.resolve(id, vanillaMax);
     }
 
+    @Unique
     private Identifier nomaxenchant$resolveId(Enchantment enchantment) {
         MinecraftServer server = NoMaxEnchant.server;
         if (server == null) {

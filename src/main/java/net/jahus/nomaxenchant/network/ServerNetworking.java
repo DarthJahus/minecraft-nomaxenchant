@@ -1,38 +1,46 @@
 package net.jahus.nomaxenchant.network;
 
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.jahus.nomaxenchant.EffectiveMaxLevel;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Same vanilla channel as the Fabric build: {@code nomaxenchant:effective_max_levels}.
+ * Optional, and only sent when the client advertised the channel (like Max Enchant Star).
+ */
 public class ServerNetworking {
 
-    public static void init() {
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            ServerPlayer player = handler.getPlayer();
+    public static void registerPayload(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("1").optional();
+        registrar.playToClient(EffectiveMaxLevelsPayload.ID, EffectiveMaxLevelsPayload.CODEC,ClientNetworking::handleEffectiveMaxLevels);
+    }
 
-            // Client is optional: nomaxenchant works standalone server-side.
-            // Only send to clients that have registered this channel.
-            if (!ServerPlayNetworking.canSend(player, EffectiveMaxLevelsPayload.ID)) {
-                return;
-            }
+    public static void onPlayerLogin(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (!player.connection.hasChannel(EffectiveMaxLevelsPayload.ID)) {
+            return;
+        }
+        PacketDistributor.sendToPlayer(player, build(player.level().getServer()));
+    }
 
-            Map<Identifier, Integer> maxLevels = new HashMap<>();
-            var registry = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-
-            registry.listElements().forEach(entry -> {
-                Identifier id = entry.key().identifier();
-                int vanillaMax = entry.value().getMaxLevel();
-                maxLevels.put(id, EffectiveMaxLevel.resolve(id, vanillaMax));
-            });
-
-            ServerPlayNetworking.send(player,
-                    new EffectiveMaxLevelsPayload(EffectiveMaxLevelsPayload.PROTOCOL_VERSION, maxLevels));
+    private static EffectiveMaxLevelsPayload build(MinecraftServer server) {
+        Map<Identifier, Integer> maxLevels = new HashMap<>();
+        var registry = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        registry.listElements().forEach(entry -> {
+            Identifier id = entry.key().identifier();
+            int vanillaMax = entry.value().getMaxLevel();
+            maxLevels.put(id, EffectiveMaxLevel.resolve(id, vanillaMax));
         });
+        return new EffectiveMaxLevelsPayload(EffectiveMaxLevelsPayload.PROTOCOL_VERSION, maxLevels);
     }
 }

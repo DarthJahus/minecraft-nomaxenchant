@@ -1,15 +1,17 @@
 package net.jahus.nomaxenchant;
 
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.jahus.nomaxenchant.network.EffectiveMaxLevelsPayload;
 import net.jahus.nomaxenchant.network.ServerNetworking;
 import net.minecraft.server.MinecraftServer;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class NoMaxEnchant implements ModInitializer {
+@Mod(NoMaxEnchant.MOD_ID)
+public class NoMaxEnchant {
     public static final String MOD_ID = "nomaxenchant";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
@@ -18,16 +20,13 @@ public class NoMaxEnchant implements ModInitializer {
     /** Cached server instance for registry lookups from the anvil mixin. */
     public static volatile MinecraftServer server;
 
-    @Override
-    public void onInitialize() {
+    public NoMaxEnchant(IEventBus modBus) {
         CONFIG = NoMaxEnchantConfig.load();
-
-        PayloadTypeRegistry.clientboundPlay().register(EffectiveMaxLevelsPayload.ID, EffectiveMaxLevelsPayload.CODEC);
-        ServerNetworking.init();
-
-        ServerLifecycleEvents.SERVER_STARTED.register(s -> server = s);
-        ServerLifecycleEvents.SERVER_STOPPED.register(s -> {
-            if (server == s) {
+        modBus.addListener(ServerNetworking::registerPayload);
+        NeoForge.EVENT_BUS.addListener(ServerNetworking::onPlayerLogin);
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> server = event.getServer());
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
+            if (server == event.getServer()) {
                 server = null;
             }
         });
