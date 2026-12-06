@@ -11,13 +11,20 @@ import java.util.Map;
  */
 public class ClientNetworking {
     public static void handleEffectiveMaxLevels(EffectiveMaxLevelsPayload payload, IPayloadContext context) {
-        try {
-            Class.forName("net.jahus.maxenchant.client.ClientNetworking")
-                    .getMethod("acceptServerLevels", int.class, Map.class)
-                    .invoke(null, payload.protocolVersion(), payload.maxLevels());
-        } catch (ClassNotFoundException | NoSuchMethodException ignored) {
-        } catch (ReflectiveOperationException e) {
-            NoMaxEnchant.LOGGER.warn("Failed to forward effective max levels to MaxEnchantStar", e);
+        for (String className : new String[] {
+                "net.jahus.maxenchant.client.ClientNetworking",
+                "net.jahus.maxenchantstar.client.ClientNetworking"
+        }) {
+            try {
+                Class.forName(className)
+                        .getMethod("acceptServerLevels", int.class, Map.class)
+                        .invoke(null, payload.protocolVersion(), payload.maxLevels());
+                return;
+            } catch (ClassNotFoundException | NoSuchMethodException ignored) {
+                // try next
+            } catch (ReflectiveOperationException e) {
+                NoMaxEnchant.LOGGER.warn("Failed to forward effective max levels to MaxEnchantStar", e);
+            }
         }
     }
 }
