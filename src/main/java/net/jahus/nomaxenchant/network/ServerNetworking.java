@@ -1,11 +1,11 @@
 package net.jahus.nomaxenchant.network;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.jahus.nomaxenchant.EffectiveMaxLevel;
 import net.jahus.nomaxenchant.NoMaxEnchant;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,17 +13,17 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Broadcasts effective max levels as a vanilla {@link CustomPacketPayload}
+ * ({@code nomaxenchant:effective_max_levels}). No Fabric-only send gate:
+ * unknown clients discard the payload harmlessly; Forge/Neo/Fabric clients
+ * that registered the same id decode it with the shared StreamCodec.
+ */
 public class ServerNetworking {
 
     public static void init() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
-
-            // Client is optional: nomaxenchant works standalone server-side.
-            // Only send to clients that have registered this channel.
-            if (!ServerPlayNetworking.canSend(player, EffectiveMaxLevelsPayload.ID)) {
-                return;
-            }
 
             Map<Identifier, Integer> maxLevels = new HashMap<>();
             var registry = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
@@ -36,7 +36,10 @@ public class ServerNetworking {
 
             CustomPacketPayload payload = buildPayload(maxLevels);
             if (payload != null) {
-                ServerPlayNetworking.send(player, payload);
+                // Vanilla packet path — works cross-loader (Fabric → Forge/Neo client).
+                // Do not gate on ServerPlayNetworking.canSend: Forge clients often
+                // never appear in Fabric's channel list even when they can decode.
+                player.connection.send(new ClientboundCustomPayloadPacket(payload));
             }
         });
     }
