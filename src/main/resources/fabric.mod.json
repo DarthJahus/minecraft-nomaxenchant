@@ -9,7 +9,7 @@
   ],
   "license": "Apache-2.0",
   "icon": "assets/nomaxenchant/icon.png",
-  "environment": "server",
+  "environment": "*",
   "entrypoints": {
     "main": [
       "net.jahus.nomaxenchant.NoMaxEnchant"

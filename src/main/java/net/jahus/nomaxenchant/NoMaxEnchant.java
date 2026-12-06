@@ -3,6 +3,7 @@ package net.jahus.nomaxenchant;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.loader.api.FabricLoader;
 import net.jahus.nomaxenchant.network.EffectiveMaxLevelsPayload;
 import net.jahus.nomaxenchant.network.ServerNetworking;
 import net.minecraft.server.MinecraftServer;
@@ -22,7 +23,11 @@ public class NoMaxEnchant implements ModInitializer {
     public void onInitialize() {
         CONFIG = NoMaxEnchantConfig.load();
 
-        PayloadTypeRegistry.clientboundPlay().register(EffectiveMaxLevelsPayload.ID, EffectiveMaxLevelsPayload.CODEC);
+        // MaxEnchantStar registers the same codec and the client receiver.
+        // Skip here so both mods can share one process (solo) without a double register.
+        if (!FabricLoader.getInstance().isModLoaded("maxenchant") && !FabricLoader.getInstance().isModLoaded("maxenchantstar")) {
+            PayloadTypeRegistry.clientboundPlay().register(EffectiveMaxLevelsPayload.ID, EffectiveMaxLevelsPayload.CODEC);
+        }
         ServerNetworking.init();
 
         ServerLifecycleEvents.SERVER_STARTED.register(s -> server = s);
