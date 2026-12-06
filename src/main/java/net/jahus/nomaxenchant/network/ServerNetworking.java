@@ -34,6 +34,13 @@ public class ServerNetworking {
 
     public static Channel<CustomPacketPayload> channel;
 
+    /**
+     * True when {@link #channel} belongs to MaxEnchantStar. That channel's codec is typed
+     * for MaxEnchantStar's own EffectiveMaxLevelsPayload class, so we must send an instance
+     * of THAT class (same id, same wire format), never our own record.
+     */
+    private static boolean channelOwnedByStar = false;
+
     private static final Set<Connection> SENT =
             Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
@@ -77,6 +84,7 @@ public class ServerNetworking {
                 @SuppressWarnings("unchecked")
                 Channel<CustomPacketPayload> typed = (Channel<CustomPacketPayload>) found;
                 channel = typed;
+                channelOwnedByStar = true;
                 return typed;
             }
         } catch (ReflectiveOperationException ignored) {
@@ -119,10 +127,30 @@ public class ServerNetworking {
             return;
         }
         MinecraftServer server = player.level().getServer();
-        server.execute(() -> ch.send(build(server), connection));
+        server.execute(() -> {
+            CustomPacketPayload payload = buildPayload(server);
+            if (payload != null) {
+                ch.send(payload, connection);
+            }
+        });
     }
 
-    private static EffectiveMaxLevelsPayload build(MinecraftServer server) {
+    private static CustomPacketPayload buildPayload(MinecraftServer server) {
+        Map<Identifier, Integer> maxLevels = collectMaxLevels(server);
+        if (channelOwnedByStar) {
+            try {
+                return (CustomPacketPayload) Class.forName("net.jahus.maxenchant.network.EffectiveMaxLevelsPayload")
+                        .getConstructor(int.class, Map.class)
+                        .newInstance(EffectiveMaxLevelsPayload.PROTOCOL_VERSION, maxLevels);
+            } catch (ReflectiveOperationException e) {
+                NoMaxEnchant.LOGGER.warn("Failed to build MaxEnchantStar's effective max levels payload", e);
+                return null;
+            }
+        }
+        return new EffectiveMaxLevelsPayload(EffectiveMaxLevelsPayload.PROTOCOL_VERSION, maxLevels);
+    }
+
+    private static Map<Identifier, Integer> collectMaxLevels(MinecraftServer server) {
         Map<Identifier, Integer> maxLevels = new HashMap<>();
         var registry = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         registry.listElements().forEach(entry -> {
@@ -130,6 +158,6 @@ public class ServerNetworking {
             int vanillaMax = entry.value().getMaxLevel();
             maxLevels.put(id, EffectiveMaxLevel.resolve(id, vanillaMax));
         });
-        return new EffectiveMaxLevelsPayload(EffectiveMaxLevelsPayload.PROTOCOL_VERSION, maxLevels);
+        return maxLevels;
     }
 }
