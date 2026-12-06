@@ -137,13 +137,20 @@ public class ServerNetworking {
     private static CustomPacketPayload buildPayload(MinecraftServer server) {
         Map<Identifier, Integer> maxLevels = collectMaxLevels(server);
         if (channelOwnedByStar) {
-            try {
-                return (CustomPacketPayload) Class.forName("net.jahus.maxenchant.network.EffectiveMaxLevelsPayload")
-                        .getConstructor(int.class, Map.class)
-                        .newInstance(EffectiveMaxLevelsPayload.PROTOCOL_VERSION, maxLevels);
-            } catch (ReflectiveOperationException e) {
-                NoMaxEnchant.LOGGER.warn("Failed to build MaxEnchantStar's effective max levels payload", e);
-                return null;
+            for (String className : new String[] {
+                    "net.jahus.maxenchantstar.network.EffectiveMaxLevelsPayload",
+                    "net.jahus.maxenchant.network.EffectiveMaxLevelsPayload"
+            }) {
+                try {
+                    return (CustomPacketPayload) Class.forName(className)
+                            .getConstructor(int.class, Map.class)
+                            .newInstance(EffectiveMaxLevelsPayload.PROTOCOL_VERSION, maxLevels);
+                } catch (ClassNotFoundException ignored) {
+                    // try next
+                } catch (ReflectiveOperationException e) {
+                    NoMaxEnchant.LOGGER.warn("Failed to build MaxEnchantStar payload via {}", className, e);
+                    return null;
+                }
             }
         }
         return new EffectiveMaxLevelsPayload(EffectiveMaxLevelsPayload.PROTOCOL_VERSION, maxLevels);
