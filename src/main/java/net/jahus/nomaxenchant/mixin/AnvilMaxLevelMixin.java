@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class AnvilMaxLevelMixin {
 
     @Redirect(
-        method = "createResultInternal",
+        method = "createResult",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/item/enchantment/Enchantment;getMaxLevel()I"
