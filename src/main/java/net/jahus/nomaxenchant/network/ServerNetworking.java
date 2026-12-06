@@ -22,12 +22,14 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Same vanilla channel as the Fabric build: {@code nomaxenchant:effective_max_levels}.
- * Optional, and only sent when the client advertised the channel (like Max Enchant Star).
-
- /*
- * Sent once on login when the other side already has the channel, and again from
- * {@link ChannelRegistrationChangeEvent} when a Fabric client registers it after join.
+ * Same payload id as the Fabric/Neo builds: {@code nomaxenchant:effective_max_levels}.
+ * <p>
+ * On Forge, {@link ChannelBuilder} is required so the client codec is looked up via
+ * NetworkRegistry (otherwise the packet becomes a DiscardedPayload). The wire format
+ * is still the vanilla CustomPacketPayload StreamCodec shared with Fabric.
+ * <p>
+ * Always send on login; unknown clients discard. Also re-send from
+ * {@link ChannelRegistrationChangeEvent} when a client registers the channel late.
  * If MaxEnchantStar is in this process it owns the client handler; we only send.
  */
 public class ServerNetworking {
@@ -96,10 +98,7 @@ public class ServerNetworking {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        Channel<CustomPacketPayload> ch = channel();
-        if (ch == null || !ch.isRemotePresent(player.connection.getConnection())) {
-            return;
-        }
+        // Always attempt send. Cross-loader clients may not show isRemotePresent.
         sendOnce(player);
     }
 
