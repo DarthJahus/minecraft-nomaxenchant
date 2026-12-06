@@ -2,11 +2,11 @@ package net.jahus.nomaxenchant.network;
 
 import net.jahus.nomaxenchant.EffectiveMaxLevel;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
@@ -14,22 +14,23 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Same vanilla channel as the Fabric build: {@code nomaxenchant:effective_max_levels}.
- * Optional, and only sent when the client advertised the channel (like Max Enchant Star).
- */
-
- /*
- * If MaxEnchantStar is present, register the codec only (so the server can still send).
- * The client handler is left to MaxEnchantStar.
+ * Vanilla CustomPacketPayload channel {@code nomaxenchant:effective_max_levels}.
+ * Optional. Sent as {@link ClientboundCustomPayloadPacket} so any client that
+ * registered the same id (Fabric / Forge / Neo) can decode it.
  */
 public class ServerNetworking {
 
     public static void registerPayload(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1").optional();
-        if (ModList.get().getModContainerById("maxenchant").isPresent() || ModList.get().getModContainerById("maxenchantstar").isPresent()) {
+        if (ModList.get().getModContainerById("maxenchant").isPresent()
+                || ModList.get().getModContainerById("maxenchantstar").isPresent()) {
+            // Star owns the client handler; we only need the codec to encode on send.
             registrar.playToClient(EffectiveMaxLevelsPayload.ID, EffectiveMaxLevelsPayload.CODEC);
         } else {
-            registrar.playToClient(EffectiveMaxLevelsPayload.ID, EffectiveMaxLevelsPayload.CODEC, ClientNetworking::handleEffectiveMaxLevels);
+            registrar.playToClient(
+                    EffectiveMaxLevelsPayload.ID,
+                    EffectiveMaxLevelsPayload.CODEC,
+                    ClientNetworking::handleEffectiveMaxLevels);
         }
     }
 
@@ -37,10 +38,9 @@ public class ServerNetworking {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        if (!player.connection.hasChannel(EffectiveMaxLevelsPayload.ID)) {
-            return;
-        }
-        PacketDistributor.sendToPlayer(player, build(player.level().getServer()));
+        // Always send: unknown clients discard; clients with MaxEnchantStar decode.
+        // Do not gate on hasChannel — cross-loader clients may not advertise the same way.
+        player.connection.send(new ClientboundCustomPayloadPacket(build(player.level().getServer())));
     }
 
     private static EffectiveMaxLevelsPayload build(MinecraftServer server) {
